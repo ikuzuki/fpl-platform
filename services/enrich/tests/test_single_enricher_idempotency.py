@@ -12,6 +12,7 @@ import pytest
 from fpl_enrich.handlers.single_enricher import (
     _already_enriched,
     _enriched_output_key,
+    _run_single_enricher,
     sentiment_main,
 )
 
@@ -75,3 +76,43 @@ async def test_force_re_enriches_even_when_output_exists() -> None:
 
     assert "skipped" not in result
     runner.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_enricher_writes_nothing_when_every_record_fails() -> None:
+    """All-null output would be skipped as already enriched on every later run."""
+    s3 = _s3(False)
+    enricher = MagicMock()
+    enricher.apply = AsyncMock(return_value=[None, None])
+    enricher.valid_count = 0
+    enricher.invalid_count = 2
+
+    with (
+        patch("fpl_enrich.handlers.single_enricher.S3Client", return_value=s3),
+        pytest.raises(RuntimeError, match="all 2 records failed"),
+    ):
+        await _run_single_enricher(
+            "sentiment", enricher, [{"id": 1}, {"id": 2}], "2026-27", 14, "bucket"
+        )
+
+    s3.put_json.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_enricher_writes_output_when_some_records_succeed() -> None:
+    s3 = _s3(False)
+    enricher = MagicMock()
+    enricher.apply = AsyncMock(return_value=[{"summary": "ok"}, None])
+    enricher.valid_count = 1
+    enricher.invalid_count = 1
+    enricher.MODEL = "claude-haiku-4-5-20251001"
+    enricher.total_input_tokens = 0
+    enricher.total_output_tokens = 0
+
+    with patch("fpl_enrich.handlers.single_enricher.S3Client", return_value=s3):
+        result = await _run_single_enricher(
+            "sentiment", enricher, [{"id": 1}, {"id": 2}], "2026-27", 14, "bucket"
+        )
+
+    s3.put_json.assert_called_once()
+    assert result["records_enriched"] == 1

@@ -259,6 +259,13 @@ async def _run_single_enricher(
 
     results = await enricher.apply(players)
 
+    # Writing all-null output would make the skip-if-exists guard treat the
+    # gameweek as done, so a transient failure (e.g. API credit) never retries.
+    if enricher.valid_count == 0 and enricher.invalid_count > 0:
+        raise RuntimeError(
+            f"{enricher_name}: all {enricher.invalid_count} records failed; output not written"
+        )
+
     # Write per-enricher results as JSON list (player_id → enrichment)
     output_records = []
     for player, result in zip(players, results, strict=True):

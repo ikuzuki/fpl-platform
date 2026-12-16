@@ -80,7 +80,7 @@ class TestBuildPlayerDashboard:
         assert haaland["price"] == 14.4
         assert haaland["net_transfers"] == 81351 - 69718
 
-    def test_nullable_xg_fields(
+    def test_xg_fields_come_from_fpl(
         self,
         sample_enriched_df: pd.DataFrame,
         team_map: dict[int, dict[str, str]],
@@ -94,10 +94,29 @@ class TestBuildPlayerDashboard:
             "2025-26",
             31,
         )
-        # Bruno has no Understat data
+        # Haaland has Understat xG 23.14 in the fixture; FPL's 21.06 wins.
+        haaland = next(r for r in rows if r["web_name"] == "Haaland")
+        assert haaland["xg"] == 21.06
+        assert haaland["xa"] == 1.94
+        assert haaland["xg_delta"] == pytest.approx(haaland["goals_scored"] - 21.06)
+        # Bruno has no Understat data but still gets FPL xG.
         bruno = next(r for r in rows if r["web_name"] == "B.Fernandes")
-        assert bruno["xg"] is None
-        assert bruno["xa"] is None
+        assert bruno["xg"] == 10.32
+        assert bruno["npxg"] is None
+
+    def test_builds_without_understat_columns(
+        self,
+        sample_enriched_df: pd.DataFrame,
+        team_map: dict[int, dict[str, str]],
+        fixture_fdr: dict[int, dict[str, float]],
+    ) -> None:
+        df = sample_enriched_df.drop(
+            columns=[c for c in sample_enriched_df.columns if c.startswith("understat_")]
+        )
+        rows = build_player_dashboard(df, team_map, fixture_fdr, None, "2025-26", 31)
+        assert rows
+        assert all(r["npxg"] is None for r in rows)
+        assert all(r["xg"] is not None for r in rows)
 
     def test_fpl_score_present_and_ranked(
         self,
