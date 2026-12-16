@@ -407,7 +407,19 @@
           "Next": "PipelineFailed"
         }
       ],
-      "Next": "SyncEmbeddings"
+      "Next": "CheckCuration"
+    },
+
+    "CheckCuration": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.curation.statusCode",
+          "NumericEquals": 200,
+          "Next": "SyncEmbeddings"
+        }
+      ],
+      "Default": "PipelineFailed"
     },
 
     "SyncEmbeddings": {
@@ -435,7 +447,30 @@
           "Next": "NotifyEmbeddingSyncFailed"
         }
       ],
-      "Next": "PipelineSucceeded"
+      "Next": "CheckEmbeddings"
+    },
+
+    "CheckEmbeddings": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.embeddings.statusCode",
+          "NumericEquals": 200,
+          "Next": "PipelineSucceeded"
+        }
+      ],
+      "Default": "EmbeddingSyncReturnedError"
+    },
+
+    "EmbeddingSyncReturnedError": {
+      "Type": "Pass",
+      "Comment": "The Lambda reports errors in its response body; shape it like a caught error for the alert.",
+      "Parameters": {
+        "Error": "SyncEmbeddingsError",
+        "Cause.$": "States.JsonToString($.embeddings.body)"
+      },
+      "ResultPath": "$.embedding_error",
+      "Next": "NotifyEmbeddingSyncFailed"
     },
 
     "NotifyEmbeddingSyncFailed": {

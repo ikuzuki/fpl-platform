@@ -51,8 +51,7 @@ def build_player_dashboard(
     df["points_per_million"] = (df["total_points"] / price.replace(0, float("nan"))).round(1)
     df["net_transfers"] = df["transfers_in_event"] - df["transfers_out_event"]
 
-    # xG delta: prefer Understat, fall back to FPL expected_goals
-    xg = df["understat_xg"].fillna(df["expected_goals"])
+    xg = df["expected_goals"]
     df["xg_delta"] = (df["goals_scored"] - xg).where(xg.notna())
 
     # Map team and position
@@ -91,8 +90,8 @@ def build_player_dashboard(
                 "transfers_out": int(row["transfers_out_event"]),
                 "net_transfers": int(row["net_transfers"]),
                 # xStats
-                "xg": _safe_float(row.get("understat_xg")),
-                "xa": _safe_float(row.get("understat_xa")),
+                "xg": _safe_float(row.get("expected_goals")),
+                "xa": _safe_float(row.get("expected_assists")),
                 "npxg": _safe_float(row.get("understat_npxg")),
                 "xg_delta": _safe_float(row.get("xg_delta")),
                 # ICT

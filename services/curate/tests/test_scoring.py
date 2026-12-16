@@ -69,11 +69,12 @@ class TestComputeFplScores:
         # B.Fernandes has form=11.5, highest in the fixture
         assert top["web_name"] == "B.Fernandes"
 
-    def test_handles_missing_understat(self, sample_enriched_df: pd.DataFrame) -> None:
-        """Players with null Understat data should still get a score."""
-        result = compute_fpl_scores(sample_enriched_df)
-        bruno = result[result["web_name"] == "B.Fernandes"].iloc[0]
-        assert pd.notna(bruno["fpl_score"])
+    def test_scores_without_understat_columns(self, sample_enriched_df: pd.DataFrame) -> None:
+        df = sample_enriched_df.drop(
+            columns=[c for c in sample_enriched_df.columns if c.startswith("understat_")]
+        )
+        result = compute_fpl_scores(df)
+        assert result["fpl_score"].notna().all()
 
     def test_handles_missing_fixture_fdr(self, sample_enriched_df: pd.DataFrame) -> None:
         """Empty fixture_fdr should default to neutral FDR (3.0)."""

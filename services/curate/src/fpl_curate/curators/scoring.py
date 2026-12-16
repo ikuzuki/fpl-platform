@@ -61,9 +61,7 @@ def compute_fpl_scores(
     result["_c_fixtures"] = fdr_score.clip(0, 100)
 
     # --- Component: xG overperformance (0-100) ---
-    # Prefer Understat xG, fall back to FPL expected_goals
-    xg = result["understat_xg"].fillna(result["expected_goals"])
-    xg_delta = result["goals_scored"] - xg.fillna(0)
+    xg_delta = result["goals_scored"] - result["expected_goals"].fillna(0)
     result["_c_xg_overperformance"] = _min_max_scale(xg_delta.fillna(0))
 
     # --- Component: ownership momentum (0-100) ---
