@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Sync-embeddings: 2048 MB and a 300 s Lambda and state timeout (were 1024 MB and 120 s).** It peaked at 1017–1024 MB, overran the 10 s init limit on every run, and on the first cold start after an image push spent the whole 120 s initialising, so the step timed out.
 - **CI: Lambda images build with `--provenance=false --sbom=false`.** The runner's Docker began pushing an OCI image index with an attestation manifest, which `UpdateFunctionCode` rejects as an unsupported media type. Changes to `deploy.yml` now also rebuild the service images.
 - **Pipeline: no data published after GW10.** Understat has served only a maintenance page since early November 2026, so the clean layer had no `understat_xg` and curation failed with a `KeyError`. Separately, GW11–14 enrichment hit an exhausted Anthropic credit balance and wrote all-null results. Both failures returned `statusCode` 500 or 200 inside a successful Lambda response, so every run ended `SUCCEEDED` and re-processed the same gameweek the next day.
 - **Curate: xG and xA come from the FPL API (Opta) rather than Understat.** `xg`, `xa`, `xg_delta` and the xG score component use `expected_goals` and `expected_assists`; `npxg` stays Understat-only and is null while Understat is down. Curation no longer needs any `understat_*` column to exist.

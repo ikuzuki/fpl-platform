@@ -203,13 +203,14 @@ module "lambda_sync_embeddings" {
   image_uri          = "${module.ecr_agent_sync.repository_url}:latest"
   execution_role_arn = module.lambda_role.role_arn
   command            = ["fpl_agent.handlers.sync_handler.lambda_handler"]
-  # 120 s matches the SyncEmbeddings state timeout in the Step Functions
-  # definition. Neon scale-to-zero compute can take 5–10 s to wake; the
-  # rest is Anthropic embedding API + pgvector upserts for ~600 players.
-  timeout = 120
-  # Embedding generation streams batches through the Anthropic SDK — peak
-  # memory is comfortably under 1 GB even with the pgvector client loaded.
-  memory_size = 1024
+  # 300 s matches the SyncEmbeddings state timeout in the Step Functions
+  # definition. Init loads torch and the sentence-transformer model, which
+  # overruns Lambda's 10 s init limit, and the first cold start after an
+  # image push is slower still while the image is fetched from ECR.
+  timeout = 300
+  # The in-process sentence-transformer peaks just under 1 GB; 2 GB gives
+  # headroom and the extra CPU shortens model load.
+  memory_size = 2048
   environment_variables = {
     ENV              = var.environment
     DATA_LAKE_BUCKET = module.data_lake.bucket_name

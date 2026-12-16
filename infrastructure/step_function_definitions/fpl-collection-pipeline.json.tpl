@@ -431,7 +431,7 @@
         "gameweek.$": "$.gameweek"
       },
       "ResultPath": "$.embeddings",
-      "TimeoutSeconds": 120,
+      "TimeoutSeconds": 300,
       "Retry": [
         {
           "ErrorEquals": ["States.TaskFailed"],
