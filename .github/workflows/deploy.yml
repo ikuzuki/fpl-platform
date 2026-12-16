@@ -23,15 +23,19 @@ jobs:
             data:
               - 'services/data/**'
               - 'libs/**'
+              - '.github/workflows/deploy.yml'
             enrich:
               - 'services/enrich/**'
               - 'libs/**'
+              - '.github/workflows/deploy.yml'
             curate:
               - 'services/curate/**'
               - 'libs/**'
+              - '.github/workflows/deploy.yml'
             agent:
               - 'services/agent/**'
               - 'libs/**'
+              - '.github/workflows/deploy.yml'
             infra:
               - 'infrastructure/**'
             web:
@@ -122,6 +126,8 @@ jobs:
         env:
           AWS_REGION: us-east-1
 
+      # Lambda rejects OCI image indexes, which BuildKit pushes by default
+      # when it attaches provenance/SBOM attestations.
       - name: Build and push Docker image
         if: matrix.changed == 'true'
         env:
@@ -129,6 +135,8 @@ jobs:
           IMAGE_TAG: ${{ github.sha }}
         run: |
           docker build \
+            --provenance=false \
+            --sbom=false \
             --build-arg SERVICE=${{ matrix.name }} \
             ${{ matrix.target && format('--target {0}', matrix.target) || '' }} \
             -t $ECR_REGISTRY/fpl-${{ matrix.name }}-dev:$IMAGE_TAG \
