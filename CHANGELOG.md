@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Enrich and eval judge: Claude Haiku 5.5 and Sonnet 5.5.** Player summary, injury signal and sentiment move from Haiku 4.5 to `claude-haiku-5-5`, fixture outlook from Sonnet 4.6 to `claude-sonnet-5-5`, and the agent's eval judge from Haiku 4.5 to `claude-haiku-5-5`. Sonnet 5.5 rejects a forced `tool_choice`, so enrichers on it (`NO_FORCED_TOOL_CHOICE`) get the results schema through structured outputs with `between_tools` thinking. The enrich cost tables now carry the new models' rates; the old table priced Haiku 4.5 at a quarter of its real rate.
+
 ### Fixed
 - **Sync-embeddings: 2048 MB and a 300 s Lambda and state timeout (were 1024 MB and 120 s).** It peaked at 1017–1024 MB, overran the 10 s init limit on every run, and on the first cold start after an image push spent the whole 120 s initialising, so the step timed out.
 - **CI: Lambda images build with `--provenance=false --sbom=false`.** The runner's Docker began pushing an OCI image index with an attestation manifest, which `UpdateFunctionCode` rejects as an unsupported media type. Changes to `deploy.yml` now also rebuild the service images.
