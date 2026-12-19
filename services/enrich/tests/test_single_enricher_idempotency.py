@@ -105,7 +105,7 @@ async def test_enricher_writes_output_when_some_records_succeed() -> None:
     enricher.apply = AsyncMock(return_value=[{"summary": "ok"}, None])
     enricher.valid_count = 1
     enricher.invalid_count = 1
-    enricher.MODEL = "claude-haiku-4-5-20251001"
+    enricher.MODEL = "claude-haiku-5-5"
     enricher.total_input_tokens = 0
     enricher.total_output_tokens = 0
 

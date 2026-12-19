@@ -34,8 +34,8 @@ SONNET_RPM = 15
 
 # Cost rates per million tokens (USD)
 COST_RATES: dict[str, dict[str, float]] = {
-    "claude-haiku-4-5-20251001": {"input": 0.25, "output": 1.25},
-    "claude-sonnet-4-6": {"input": 3.0, "output": 15.0},
+    "claude-haiku-5-5": {"input": 0.10, "output": 0.50},
+    "claude-sonnet-5-5": {"input": 2.0, "output": 10.0},
 }
 
 ENRICHMENT_LIMIT = 300

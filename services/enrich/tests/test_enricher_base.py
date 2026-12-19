@@ -1,5 +1,6 @@
 """Unit tests for the FPLEnricher abstract base class."""
 
+import json
 import time
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -130,6 +131,29 @@ class TestCallLLM:
         assert results_schema["minItems"] == 2
         assert results_schema["maxItems"] == 2
         assert tool["input_schema"]["additionalProperties"] is False
+
+    @pytest.mark.asyncio
+    async def test_uses_structured_outputs_when_forced_tool_unsupported(
+        self, enricher: _StubEnricher, mock_client: MagicMock
+    ) -> None:
+        """Sonnet 5.5 rejects a forced tool choice, so the results schema goes
+        through ``output_config.format`` and the JSON comes back as text."""
+        enricher.MODEL = "claude-sonnet-5-5"
+        expected = [{"summary": "x"}, {"summary": "y"}]
+        text_block = MagicMock(type="text", text=json.dumps({"results": expected}))
+        response = MagicMock(content=[text_block], stop_reason="end_turn")
+        response.usage.input_tokens = 100
+        response.usage.output_tokens = 50
+        mock_client.messages.create.return_value = response
+
+        result = await enricher._call_llm([{"name": "A"}, {"name": "B"}])
+
+        assert result == expected
+        kwargs = mock_client.messages.create.call_args.kwargs
+        assert "tool_choice" not in kwargs
+        assert "tools" not in kwargs
+        assert kwargs["output_config"]["format"]["type"] == "json_schema"
+        assert kwargs["thinking"] == {"type": "between_tools"}
 
     @pytest.mark.asyncio
     async def test_tool_schema_derives_from_output_model(

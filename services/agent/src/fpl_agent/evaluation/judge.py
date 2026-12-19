@@ -48,7 +48,7 @@ logger = logging.getLogger(__name__)
 
 # Haiku — same tier as PLANNER_MODEL and REFLECTOR_MODEL. Cheap, fast,
 # competent at structured rubric scoring.
-JUDGE_MODEL = "claude-haiku-4-5"
+JUDGE_MODEL = "claude-haiku-5-5"
 
 # 2048 tokens comfortably fits up to ~6 BulletScore entries with reasoning
 # plus the overall + holistic comment. Bump if rubrics grow.

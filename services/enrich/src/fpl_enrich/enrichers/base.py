@@ -9,11 +9,16 @@ from collections.abc import Iterator
 from typing import Any, ClassVar
 
 import anthropic
+from anthropic import transform_schema
 from pydantic import BaseModel
 
 from fpl_lib.observability import Langfuse, observe, record_llm_usage
 
 logger = logging.getLogger(__name__)
+
+# Models that reject a forced ``tool_choice``; these get the results schema
+# through structured outputs instead of a tool.
+NO_FORCED_TOOL_CHOICE = frozenset({"claude-sonnet-5-5"})
 
 
 class RateLimiter:
@@ -65,7 +70,7 @@ class FPLEnricher(ABC):
     """
 
     BATCH_SIZE: int = 10
-    MODEL: str = "claude-haiku-4-5-20251001"
+    MODEL: str = "claude-haiku-5-5"
     OUTPUT_MODEL: ClassVar[type[BaseModel]]
 
     def __init__(
@@ -193,7 +198,10 @@ class FPLEnricher(ABC):
 
     @observe(name="enricher_batch_call", as_type="generation")
     async def _call_llm(self, batch: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Send a batch to Claude via forced tool-use and return structured results.
+        """Send a batch to Claude and return structured results.
+
+        Uses a forced tool call, or structured outputs on models in
+        ``NO_FORCED_TOOL_CHOICE``.
 
         The tool schema is derived from ``OUTPUT_MODEL`` so the Pydantic definition
         is the single source of truth. Anthropic enforces the schema server-side,
@@ -222,9 +230,8 @@ class FPLEnricher(ABC):
             model=self.MODEL,
             max_tokens=4096,
             system=system_prompt,
-            tools=[tool],
-            tool_choice={"type": "tool", "name": _RESULTS_TOOL_NAME},
             messages=[{"role": "user", "content": user_content}],
+            **self._output_kwargs(tool),
         )
 
         self.total_input_tokens += response.usage.input_tokens
@@ -260,20 +267,7 @@ class FPLEnricher(ABC):
                 self.__class__.__name__,
             )
 
-        tool_block = next(
-            (b for b in response.content if getattr(b, "type", None) == "tool_use"),
-            None,
-        )
-        if tool_block is None:
-            logger.error(
-                "[ANTHROPIC] %s: no tool_use block in response (stop_reason=%s, blocks=%d)",
-                self.__class__.__name__,
-                response.stop_reason,
-                len(response.content),
-            )
-            raise ValueError("LLM did not emit the expected tool_use block")
-
-        parsed: list[dict[str, Any]] = list(tool_block.input.get("results", []))
+        parsed = self._parse_results(response)
 
         # Schema enforces len == batch_size; keep a defensive check so an
         # Anthropic edge case surfaces as a clear error rather than a
@@ -289,6 +283,44 @@ class FPLEnricher(ABC):
             raise ValueError(f"Output count mismatch: expected {len(batch)}, got {len(parsed)}")
 
         return parsed
+
+    def _output_kwargs(self, tool: dict[str, Any]) -> dict[str, Any]:
+        """Request settings that make the model return the results schema."""
+        if self.MODEL in NO_FORCED_TOOL_CHOICE:
+            # ``between_tools`` is Sonnet 5.5's thinking-off setting, matching
+            # the earlier models these calls ran on without thinking.
+            return {
+                "output_config": {
+                    "format": {
+                        "type": "json_schema",
+                        "schema": transform_schema(tool["input_schema"]),
+                    }
+                },
+                "thinking": {"type": "between_tools"},
+            }
+        return {
+            "tools": [tool],
+            "tool_choice": {"type": "tool", "name": _RESULTS_TOOL_NAME},
+        }
+
+    def _parse_results(self, response: Any) -> list[dict[str, Any]]:
+        """Pull the ``results`` list from a tool_use block or a structured-output text block."""
+        block_type = "text" if self.MODEL in NO_FORCED_TOOL_CHOICE else "tool_use"
+        block = next(
+            (b for b in response.content if getattr(b, "type", None) == block_type),
+            None,
+        )
+        if block is None:
+            logger.error(
+                "[ANTHROPIC] %s: no %s block in response (stop_reason=%s, blocks=%d)",
+                self.__class__.__name__,
+                block_type,
+                response.stop_reason,
+                len(response.content),
+            )
+            raise ValueError(f"LLM did not emit the expected {block_type} block")
+        payload = json.loads(block.text) if block_type == "text" else block.input
+        return list(payload.get("results", []))
 
     @staticmethod
     def _chunk(items: list[Any], size: int) -> Iterator[list[Any]]:
